@@ -6,7 +6,7 @@ Authentication is implemented in `src/internal/auth/` within this API process. I
 
 Copy `.env.example` to `.env`, then run `make run` from this directory after configuring the environment variables used by `src/internal/config/`. Run `make build` to build the API binary. API reference files are in `docs/`.
 
-Go service tests live beside the code they exercise. The separate `tests/` directory is reserved (empty); system tests live in the root `tests/`.
+Unit tests follow the Go convention and live beside the code they exercise: `*_test.go` files in each module of `src/internal/` (`audio`, `auth`, `config`, `feedback`, `health`, `interview`, `interviewoption`, `middleware`, `model`, `profile`). Run them from this directory with `make test` (`go test ./...`). The separate `tests/` directory is reserved (empty); system and load tests live in the root `tests/`.
 
 The candidate profile module exposes authenticated `GET /api/v1/profile` and `PUT /api/v1/profile`. It stores one profile per user through a repository interface and validates profile data in the service layer. `POST /api/v1/profile/resume/parse` forwards a PDF/DOCX CV to the AI service and returns its text. Starting an interview requires a profile and valid seeded options. The audio gateway reads these records and sends startup context to the AI stream before forwarding audio.
 
