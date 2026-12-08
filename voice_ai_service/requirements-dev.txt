@@ -1,0 +1,5 @@
+-r requirements.txt
+aiosqlite>=0.20.0
+coverage>=7.6
+grpcio-tools==1.70.0
+reportlab>=4.0

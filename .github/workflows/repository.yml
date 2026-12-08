@@ -1,0 +1,23 @@
+name: Repository checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  repository:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 tools/check_repository.py
+      - name: Validate Compose from example configuration
+        run: |
+          cp .env.example .env
+          cp voice_ai_service/.env.example voice_ai_service/.env
+          docker compose config --quiet
+      - name: Validate Docker Nginx configuration
+        run: |
+          docker run --rm --add-host frontend:127.0.0.1 --add-host backend:127.0.0.1 \
+            -v "$PWD/deploy/nginx/docker.conf:/etc/nginx/nginx.conf:ro" nginx:stable-alpine nginx -t

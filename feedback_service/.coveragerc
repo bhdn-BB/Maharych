@@ -1,0 +1,17 @@
+# Coverage for the PDF worker unit tests.
+# Run from feedback_service/:  python -m coverage run -m unittest discover -s . -p "test_*.py"
+[run]
+source = .
+branch = true
+omit =
+    test_*.py
+    */__pycache__/*
+
+[report]
+skip_empty = true
+precision = 1
+exclude_also =
+    if __name__ == .__main__.:
+
+[json]
+output = coverage.json

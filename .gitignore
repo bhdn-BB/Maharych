@@ -1,0 +1,44 @@
+.nx/
+.vscode
+.idea/
+tmp/
+artifacts/
+*.tsbuildinfo
+
+# Local configuration and generated files
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.venv-local/
+.venv-*/
+.tools/
+
+# Dependencies, build output, machine-specific settings and logs
+node_modules/
+.next/
+dist/
+coverage/
+.coverage
+coverage.json
+*.log
+*.exe
+*.test
+*.out
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+.codex/
+backend/mock-ai
+
+# Document editor lock files
+~$*
+
+# LLM evaluation speech fixtures (synthesized or recorded; regenerate with tests/llm_eval/make_audio.py)
+tests/llm_eval/audio/
+
+# JMeter load-test output (tests/load/run_load.py)
+tests/load/results*/

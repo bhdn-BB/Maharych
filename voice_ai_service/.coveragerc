@@ -1,0 +1,22 @@
+# Coverage for the voice AI service unit tests.
+# Run from voice_ai_service/:  PYTHONPATH=src python -m coverage run -m unittest discover -s tests
+[run]
+source = src/voice_ai_service
+branch = true
+omit =
+    */genproto/*
+    */alembic/*
+    */question_bank_seed_*.py
+    */__pycache__/*
+
+[report]
+skip_empty = true
+show_missing = false
+precision = 1
+exclude_also =
+    if __name__ == .__main__.:
+    raise NotImplementedError
+    \.\.\.
+
+[json]
+output = coverage.json
