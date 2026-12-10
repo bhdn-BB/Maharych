@@ -36,9 +36,13 @@ const (
 	stageFinished    = "finished"
 	totalTopics      = 5
 	chunksPerAnswer  = 10 // audio chunks before we treat accumulated data as a complete answer
-	delayTranscribe  = 800 * time.Millisecond  // pause before sending transcription
-	delayThink       = 2 * time.Second         // pause simulating LLM "thinking"
-	delayFeedback    = 3 * time.Second         // pause simulating feedback generation
+)
+
+// Simulated processing delays; variables so tests can shorten them.
+var (
+	delayTranscribe = 800 * time.Millisecond // pause before sending transcription
+	delayThink      = 2 * time.Second        // pause simulating LLM "thinking"
+	delayFeedback   = 3 * time.Second        // pause simulating feedback generation
 )
 
 // Mock interview questions per topic (difficulty: basic → advanced).
@@ -338,11 +342,7 @@ func main() {
 		log.Fatalf("failed to listen on %s: %v", *addr, err)
 	}
 
-	srv := grpc.NewServer(
-		grpc.MaxRecvMsgSize(10*1024*1024),
-		grpc.MaxSendMsgSize(10*1024*1024),
-	)
-	aiservicepb.RegisterAIServiceServer(srv, &mockAIServer{})
+	srv := newServer()
 
 	log.Printf("mock AI gRPC server listening on %s", *addr)
 	log.Println("waiting for StreamInterview connections...")
@@ -350,4 +350,14 @@ func main() {
 	if err := srv.Serve(lis); err != nil {
 		log.Fatalf("grpc serve error: %v", err)
 	}
+}
+
+// newServer returns a gRPC server with the mock AIService registered.
+func newServer() *grpc.Server {
+	srv := grpc.NewServer(
+		grpc.MaxRecvMsgSize(10*1024*1024),
+		grpc.MaxSendMsgSize(10*1024*1024),
+	)
+	aiservicepb.RegisterAIServiceServer(srv, &mockAIServer{})
+	return srv
 }

@@ -32,3 +32,25 @@ func TestHTTPRepositoryHandlesMissingReport(t *testing.T) {
 		t.Fatalf("expected unavailable feedback, got %v", err)
 	}
 }
+
+func TestHTTPRepositoryDeletesInterviewData(t *testing.T) {
+	for _, tc := range []struct {
+		status  int
+		wantErr bool
+	}{{http.StatusNoContent, false}, {http.StatusOK, false}, {http.StatusInternalServerError, true}} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodDelete || r.URL.Path != "/api/v1/interview/by-interview-id/interview 1" {
+				t.Errorf("wrong request: %s %s", r.Method, r.URL.Path)
+			}
+			w.WriteHeader(tc.status)
+		}))
+		err := NewHTTPRepository(server.URL).DeleteInterview(context.Background(), "interview 1")
+		server.Close()
+		if (err != nil) != tc.wantErr {
+			t.Errorf("status %d: err=%v", tc.status, err)
+		}
+	}
+	if err := NewHTTPRepository("http://127.0.0.1:1").DeleteInterview(context.Background(), "x"); err == nil {
+		t.Error("unreachable AI service reported success")
+	}
+}

@@ -208,6 +208,10 @@ def suite_go(report):
 def suite_python(report, name, cwd, discover, group_depth):
     python = find_python()
     env = {"PYTHONPATH": "src"} if name == "python" else {}
+    test_db = os.environ.get("TEST_DATABASE_URL", "")
+    if name == "python" and test_db.startswith(("postgres://", "postgresql://")):
+        # Go tests take a libpq URL; the interview service needs the asyncpg dialect of the same database.
+        env["TEST_DATABASE_URL"] = "postgresql+asyncpg://" + test_db.split("://", 1)[1].split("?", 1)[0]
     if name == "worker" and "PDF_FONT_PATH" not in os.environ:
         # The worker defaults to the Linux DejaVu path; use a Unicode TTF present on this machine.
         for font in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "C:/Windows/Fonts/arial.ttf"):

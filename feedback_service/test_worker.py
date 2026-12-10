@@ -3,15 +3,21 @@ import os
 import unittest
 from unittest.mock import patch, MagicMock
 
+import worker
 from worker import handle_message, render_report_pdf, settle_failure, FONT, MAX_ATTEMPTS, RETRY_QUEUE
+
+# The container uses DejaVu; on a developer machine any installed Unicode TTF font will do.
+UNICODE_FONT = next((path for path in (FONT, "C:/Windows/Fonts/arial.ttf", "/Library/Fonts/Arial Unicode.ttf",
+                                       "/usr/share/fonts/TTF/DejaVuSans.ttf") if os.path.isfile(path)), None)
 
 
 class PDFWorkerTest(unittest.TestCase):
-    @unittest.skipUnless(os.path.isfile(FONT), "Set PDF_FONT_PATH to a Unicode TTF font")
+    @unittest.skipUnless(UNICODE_FONT, "Set PDF_FONT_PATH to a Unicode TTF font")
     def test_unicode_report_with_explicit_score_scale(self):
-        pdf = render_report_pdf("Backend", {"overall_score": 80, "score_scale": 100,
-            "summary": "Навчальна співбесіда", "recommendation": "Повторити індекси", "top_strengths": ["Аргументація"]},
-            [(1, "Як працює індекс?", "Прискорює пошук", 80, "Правильно")])
+        with patch.object(worker, "FONT", UNICODE_FONT):
+            pdf = render_report_pdf("Backend", {"overall_score": 80, "score_scale": 100,
+                "summary": "Навчальна співбесіда", "recommendation": "Повторити індекси", "top_strengths": ["Аргументація"]},
+                [(1, "Як працює індекс?", "Прискорює пошук", 80, "Правильно"), (2, "Без оцінки", "", None, "")])
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertGreater(len(pdf), 1000)
 
@@ -91,3 +97,45 @@ class HeartbeatTest(unittest.TestCase):
             self.assertTrue(os.path.exists(path))
             connection.call_later.assert_called_once()
             self.assertEqual(connection.call_later.call_args.args[0], 30)
+
+
+class StopLoop(BaseException):
+    """Ends run()'s reconnect loop in tests (it only catches Exception)."""
+
+
+class ConsumerLoopTest(unittest.TestCase):
+    def test_run_settles_each_message_and_reconnects_after_disconnect(self):
+        channel = MagicMock()
+        deliveries = [b"ok", b"not-json", b"crash"]
+
+        def handle(database_url, body):
+            if body == b"not-json":
+                raise ValueError("invalid event")
+            if body == b"crash":
+                raise RuntimeError("database down")
+
+        def start_consuming():
+            callback = channel.basic_consume.call_args.kwargs["on_message_callback"]
+            for tag, body in enumerate(deliveries, 1):
+                callback(channel, MagicMock(delivery_tag=tag), MagicMock(headers=None), body)
+            raise ConnectionError("broker went away")
+
+        channel.start_consuming.side_effect = start_consuming
+        connection = MagicMock(channel=MagicMock(return_value=channel))
+        env = {"RABBITMQ_URL": "amqp://test-only", "DATABASE_URL": "postgresql://test-only"}
+        with patch.dict(os.environ, env), patch("worker.pika.BlockingConnection", return_value=connection), \
+                patch("worker.handle_message", side_effect=handle), patch("worker.time.sleep", side_effect=StopLoop):
+            with self.assertRaises(StopLoop):
+                worker.run()
+
+        channel.basic_qos.assert_called_once_with(prefetch_count=1)
+        channel.basic_ack.assert_any_call(delivery_tag=1)                     # success
+        channel.basic_reject.assert_called_once_with(delivery_tag=2, requeue=False)  # invalid -> DLQ
+        retry = channel.basic_publish.call_args.kwargs                         # failure -> retry queue
+        self.assertEqual((retry["routing_key"], retry["body"]), (RETRY_QUEUE, b"crash"))
+        channel.basic_ack.assert_any_call(delivery_tag=3)
+
+    def test_heartbeat_is_optional_and_tolerates_unwritable_path(self):
+        worker.touch_heartbeat("")  # disabled: nothing happens
+        with patch("builtins.open", side_effect=OSError("read-only")):
+            worker.touch_heartbeat("/readonly/heartbeat")

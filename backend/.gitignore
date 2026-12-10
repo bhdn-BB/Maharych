@@ -1,3 +1,4 @@
 bin/
 .env
-server
+# compiled API binary in backend/ (not the src/cmd/server package)
+/server

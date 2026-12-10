@@ -52,3 +52,18 @@ class InterviewHTTPTest(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post(self.url + "/finish")
         self.assertEqual(response.status_code, 502)
         self.assertNotIn("internal secret", response.text)
+
+
+class InterviewDeleteHTTPTest(InterviewHTTPTest):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.service.delete = AsyncMock()
+
+    async def test_delete_is_204_and_invalid_ids_are_400(self):
+        self.assertEqual((await self.client.delete(self.url)).status_code, 204)
+        self.service.delete.side_effect = InvalidInterviewID("Invalid interview ID")
+        self.service.feedback.side_effect = InvalidInterviewID("Invalid interview ID")
+        self.service.report_pdf.side_effect = InvalidInterviewID("Invalid interview ID")
+        self.assertEqual((await self.client.delete(self.url)).status_code, 400)
+        self.assertEqual((await self.client.get(self.url + "/feedback")).status_code, 400)
+        self.assertEqual((await self.client.get(self.url + "/report.pdf")).status_code, 400)

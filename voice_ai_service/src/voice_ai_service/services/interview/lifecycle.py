@@ -13,7 +13,7 @@ __all__ = ["InterviewLifecycleService", "InvalidInterviewID", "ReportNotFound", 
 def normalize_interview_id(value: str) -> str:
     try:
         return str(uuid.UUID(value))
-    except (ValueError, AttributeError) as exc:
+    except (ValueError, AttributeError, TypeError) as exc:
         raise InvalidInterviewID("Invalid interview ID") from exc
 
 
